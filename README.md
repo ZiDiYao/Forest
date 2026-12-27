@@ -6,7 +6,7 @@ This Rust workspace contains the project structure only. All 15 packages are emp
 
 ## Build
 
-From the repository root, use the stable Rust toolchain selected by `rust-toolchain.toml`.
+From the repository root, use the Rust 1.100.1 toolchain pinned in `rust-toolchain.toml`.
 
 ```sh
 cargo build --workspace --locked --offline
