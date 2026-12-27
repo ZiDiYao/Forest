@@ -1,0 +1,5 @@
+[package]
+name = "pw-permissions"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true

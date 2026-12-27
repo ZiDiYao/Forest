@@ -1,143 +1,53 @@
-# Forest
+# Programmable World
 
-A desktop, code-authored shared world. Creators write programs that generate
-buildings, trees, bridges, and other static creations. Programs may observe
-published geometry and generate their own creations around it. Authors retain
-control of their own code and objects.
+A multiplayer sandbox where players build a persistent world together by programming entities, defining custom components, and setting physical rules in their own regions.
 
-## Foundation status
+This Rust workspace contains the project structure only. All 15 packages are empty libraries, including the future server and client. There are no executables, package dependencies, or test cases yet.
 
-This repository establishes the project structure and dependency boundaries.
-It is not yet a playable world or a secure player-code runtime.
+## Build
 
-Available now:
-
-- A Rust workspace with three applications and seven library crates.
-- An opt-in native Bevy window with a minimal graphics smoke scene.
-- An executor startup check evaluating a fixed, trusted QuickJS expression.
-- A localhost world-node health endpoint.
-- A private TypeScript SDK package containing provisional data contracts.
-- English architecture documents and CI checks.
-
-Not implemented: code editor, player-program execution API, TypeScript runtime
-compilation, executor IPC, mesh-result adapter, cartoon shader, publishing,
-ownership enforcement, dependency scheduling, persistence, authentication,
-world synchronization, federation, or blockchain consensus. Example directories
-are scenario specifications, not runnable player programs.
-
-## Requirements
-
-- Rust **1.100.1**, pinned in `rust-toolchain.toml`; Cargo installs the requested
-  toolchain components through rustup.
-- A C/C++ build toolchain for QuickJS. On macOS, install Xcode Command Line Tools.
-- Node.js **24.x** and npm **11.x** for the SDK workspace.
-- Native graphics mode additionally requires a supported GPU/driver and a desktop
-  session. On Ubuntu, install `build-essential pkg-config libx11-dev libxi-dev
-  libxrandr-dev libxcursor-dev libxinerama-dev libxkbcommon-dev libwayland-dev
-  libudev-dev libvulkan-dev`. Windows requires the MSVC C++ build tools and SDK.
-
-## Getting started
-
-From the repository root:
+From the repository root, use the Rust 1.100.1 toolchain pinned in `rust-toolchain.toml`.
 
 ```sh
-npm ci
-npm run typecheck
-npm run build
-cargo check --workspace --locked
-cargo test --workspace --locked
+cargo build --workspace --locked --offline
+cargo test --workspace --locked --offline
 ```
 
-The default desktop command prints bootstrap guidance without opening a window:
+The root is a virtual Cargo workspace. A plain `cargo build` also builds every member. Package names use the directory name with a `pw-` prefix under `crates/` and a `programmable-world-` prefix under `apps/`. Each package needs a `src/lib.rs` for Cargo to recognize its library target. These files are intentionally blank.
 
-```sh
-cargo run -p forest-desktop --locked
-```
+## Architecture
 
-Launch the native graphics smoke scene explicitly:
+The central server will own the canonical world. Clients and player scripts can request changes. The server will check region boundaries and permissions before applying changes, persisting the result, and replicating it to clients. Only the server can commit a change.
 
-```sh
-cargo run -p forest-desktop --features native --locked
-```
+The core engine follows a microkernel design. It coordinates system execution and event delivery. The entity component system (ECS) separates entity identity and component data from the systems that act on them. The server assembles those systems, so the core can stay independent of physics, storage, networking, and the script runtime.
 
-The first native build downloads and compiles the graphics stack. The scene is
-a fixed cube, light, and camera; it does not yet display player-generated output.
+Player programs will use the SDK to describe entities, components, and rules. The server will run them in a sandbox with a region-scoped view of the world. The SDK and the client share public contracts with the server and have no dependency on its internal state.
 
-Check the embedded script engine:
+## Module boundaries
 
-```sh
-cargo run -p forest-executor --locked
-```
+The last column lists **intended direct dependencies** by directory name. Cargo manifests will declare dependencies when the corresponding code needs them. Workspace membership alone creates no dependency between packages.
 
-Start the local node, then check health from another terminal:
+| Path | Responsibility | May depend on |
+| --- | --- | --- |
+| `crates/shared-contracts` | Public identifiers, commands, and replicated state formats | None |
+| `crates/ecs` | Entity identity, component storage, queries, and systems | None |
+| `crates/events` | Internal event publication and delivery | None |
+| `crates/core` | Engine lifecycle, scheduling, and coordination | ecs, events |
+| `crates/world` | Live world state and entity lifecycle | ecs, shared-contracts |
+| `crates/regions` | Spatial boundaries, ownership, and region-specific rules | shared-contracts |
+| `crates/permissions` | Authorization of player and script actions within regions | regions, shared-contracts |
+| `crates/physics` | Simulation of entities under applicable regional rules | ecs, regions |
+| `crates/script-runtime` | Isolated execution, resource limits, and permitted host operations | permissions, shared-contracts |
+| `crates/player-sdk` | Authoring tools for player programs | shared-contracts |
+| `crates/networking` | Transport of commands and state updates between client and server | shared-contracts |
+| `crates/persistence` | Durable storage and recovery of world and region state | world, regions |
+| `crates/rendering` | Visual presentation of replicated state | shared-contracts |
+| `apps/client` | Player input, local view, and rendering coordination | networking, rendering, shared-contracts |
+| `apps/server` | Assembly of the authoritative simulation and its external services | core, world, regions, physics, permissions, script-runtime, networking, persistence, shared-contracts |
 
-```sh
-cargo run -p forest-world-node --locked
-```
+Libraries never depend on `apps/`. The server connects the modules at the application boundary. For instance, persistence can consume world state without the world module knowing how storage works.
 
-```sh
-curl --fail http://127.0.0.1:4200/health
-```
+## Tests and documentation
 
-The endpoint returns `{"status":"ok","stage":"foundation","protocol_version":1}`. The node binds
-only to loopback and has no publish or arbitrary-script execution endpoint.
-
-## Repository map
-
-| Location | Responsibility |
-| --- | --- |
-| `apps/desktop` | Desktop entry point; future editor, preview, and node connection |
-| `apps/executor` | Separate process entry point for the future restricted script host |
-| `apps/world-node` | Independently runnable node; health endpoint only today |
-| `crates/model` | Engine-independent identifiers and shared data contracts |
-| `crates/geometry` | Geometry and spatial-query boundary; validated bounds today |
-| `crates/runtime` | Script-host boundary and trusted engine smoke check |
-| `crates/world` | World rules and dependency metadata |
-| `crates/render` | Bevy-specific presentation, behind the `native` feature |
-| `crates/protocol` | Provisional node protocol metadata |
-| `crates/storage` | Storage boundary and artifact metadata; no database driver yet |
-| `packages/sdk` | Provisional TypeScript authoring contracts |
-| `examples` | Planned house, tree, and shared-neighborhood scenarios |
-| `assets` | Official visual-asset policy and future example packs |
-| `tests` | Cross-component verification plan |
-| `docs` | Architecture, formats, SDK, world rules, and decisions |
-
-Bevy stays inside the presentation layer. The player SDK and core world model
-must not expose Bevy entities or grant access to other authors' mutable objects.
-
-## Design documents
-
-- [Architecture](docs/architecture.md)
-- [Creation format](docs/creation-format.md)
-- [SDK design](docs/sdk-design.md)
-- [World rules](docs/world-rules.md)
-- [Foundation decision](docs/decisions/0001-project-foundation.md)
-
-## Development checks
-
-```sh
-cargo fmt --all -- --check
-cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo test --workspace --locked
-cargo check -p forest-desktop --features native --locked
-npm ci
-npm run typecheck
-npm run build
-```
-
-Both lockfiles are committed. Headless checks do not enable GPU/window features;
-CI separately compiles the native desktop path on Linux, macOS, and Windows.
-It does not open a window or assert visual correctness.
-
-## First delivery sequence
-
-1. Adapt a generated creation result into native meshes and shared materials.
-2. Run an authored program through a restricted SDK in the executor.
-3. Replace a local preview after code changes; preserve the last valid result.
-4. Query a house snapshot to generate a surrounding tree.
-5. Publish and subscribe between two clients and a node.
-6. Implement author-approved dependency regeneration.
-
-Independent community nodes are an architectural goal. Membership, regional
-authority, conflict resolution, and any on-chain role require separate decisions;
-the repository name does not imply those mechanisms already exist.
+- `tests/` is reserved for future cross-application tests. Cargo does not discover tests at a virtual workspace root. Package integration tests belong in each package's own `tests/` directory.
+- `docs/` is reserved for architecture decisions, protocol specifications, and player documentation.
