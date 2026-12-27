@@ -3,5 +3,61 @@
 version = 4
 
 [[package]]
-name = "forest"
+name = "programmable-world-client"
+version = "0.1.0"
+
+[[package]]
+name = "programmable-world-server"
+version = "0.1.0"
+
+[[package]]
+name = "pw-core"
+version = "0.1.0"
+
+[[package]]
+name = "pw-ecs"
+version = "0.1.0"
+
+[[package]]
+name = "pw-events"
+version = "0.1.0"
+
+[[package]]
+name = "pw-networking"
+version = "0.1.0"
+
+[[package]]
+name = "pw-permissions"
+version = "0.1.0"
+
+[[package]]
+name = "pw-persistence"
+version = "0.1.0"
+
+[[package]]
+name = "pw-physics"
+version = "0.1.0"
+
+[[package]]
+name = "pw-player-sdk"
+version = "0.1.0"
+
+[[package]]
+name = "pw-regions"
+version = "0.1.0"
+
+[[package]]
+name = "pw-rendering"
+version = "0.1.0"
+
+[[package]]
+name = "pw-script-runtime"
+version = "0.1.0"
+
+[[package]]
+name = "pw-shared-contracts"
+version = "0.1.0"
+
+[[package]]
+name = "pw-world"
 version = "0.1.0"
